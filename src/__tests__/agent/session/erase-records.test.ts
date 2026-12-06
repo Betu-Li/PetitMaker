@@ -29,6 +29,7 @@ describe('transcript erasure', () => {
     expect(messages(erased)).toContain('kept reply');
     expect(eventsOf(erased)).toContain(checkpoint);
     expect(erased.nextSeq).toBe(log.nextSeq);
+    expect(erased.providerSessionId).toBe(log.providerSessionId);
   });
 
   it('removes deleted fragments and summaries after quota pruning removed their order event', () => {
@@ -59,6 +60,8 @@ describe('transcript erasure', () => {
     append(log, { kind: 'jobEnd', outcome: 'done' });
     const erased = eraseRecords(log, new Set([gone.seq]));
     const restored = deserializeLog(serializeLog(erased))!;
+    expect(erased.providerSessionId).not.toBe(log.providerSessionId);
+    expect(restored.providerSessionId).toBe(erased.providerSessionId);
     expect(eventsOf(restored)).toEqual([]);
     expect(append(restored, { kind: 'order', text: 'new', mapContext: '' }).seq).toBe(log.nextSeq);
   });

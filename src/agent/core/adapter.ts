@@ -9,6 +9,8 @@ import type { StreamEvent } from './types';
 /** What a model can do, merged from the bundled catalog and native discovery. */
 export interface ModelCapabilities {
   name?: string;
+  /** Whether this is a chat model when the provider exposes a model type. */
+  chat?: boolean;
   tools?: boolean;
   input?: string[];
   output?: string[];

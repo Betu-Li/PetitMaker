@@ -103,11 +103,11 @@ export const LEGAL: LegalConfig = {
   ...PRIVACY_HOSTING[TARGET.id],
 
   effectiveDates: {
-    privacy: '2026-11-05',
+    privacy: '2026-12-06',
     terms: '2026-11-26',
   },
   policyVersions: {
-    privacy: '1.9',
+    privacy: '1.10',
     terms: '1.4',
   },
 

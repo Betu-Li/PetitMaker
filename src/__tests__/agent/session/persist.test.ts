@@ -74,6 +74,7 @@ describe('agent session persist', () => {
     const revived = deserializeLog(serializeLog(log), () => 9999);
     expect(revived).not.toBeNull();
     expect(eventsOf(revived!)).toEqual(original);
+    expect(revived?.providerSessionId).toBe(log.providerSessionId);
     const maxSeq = Math.max(...original.map((e) => e.seq));
     const appended = append(revived!, { kind: 'steer', text: 'more' });
     expect(appended.seq).toBe(maxSeq + 1);
@@ -113,6 +114,19 @@ describe('agent session persist', () => {
     const stored = JSON.parse(serializeLog(log));
     expect(stored.events[0].image).toBeUndefined();
     expect((ev as Extract<SessionEvent, { kind: 'toolResult' }>).image).toBe('data:image/png;base64,AAAA');
+  });
+
+  it('keeps bounded provider session ids and upgrades old envelopes with a new one', () => {
+    const id = 'ses_0123456789abcdef0123456789abcdef';
+    const stored = JSON.parse(serializeLog(createLog())) as { providerSessionId: string };
+    expect(stored.providerSessionId).toMatch(/^ses_[A-Za-z0-9_-]{16,128}$/);
+    expect(deserializeLog(JSON.stringify({ v: 3, events: [], nextSeq: 1, providerSessionId: id }))?.providerSessionId).toBe(id);
+
+    const legacy = deserializeLog(JSON.stringify({ v: 3, events: [], nextSeq: 1 }))!;
+    expect(legacy.providerSessionId).toMatch(/^ses_[A-Za-z0-9_-]{16,128}$/);
+    const hostile = deserializeLog(JSON.stringify({ v: 3, events: [], nextSeq: 1, providerSessionId: `${id}\\r\\nInjected: yes` }))!;
+    expect(hostile.providerSessionId).not.toContain('\\r');
+    expect(hostile.providerSessionId).not.toContain('Injected');
   });
 
   it('deserializes corrupt JSON, a foreign version envelope, and null all to null', () => {

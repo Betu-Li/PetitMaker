@@ -1,10 +1,10 @@
 {
-  // Cloudflare Workers static-asset hosting for the production site. `name` must equal the
-  // Worker's name in the Cloudflare dashboard or the build fails before it runs.
-  // No Worker script runs: zone redirect rules consolidate scheme and host, `dist/_redirects`
-  // normalizes page aliases, and every other request is served as a static asset.
+  // Cloudflare Workers static-asset hosting for the production site. The Worker runs only for the
+  // fixed OpenCode Go proxy paths; all other requests continue through the static asset binding.
+  // `name` must equal the Worker's name in the Cloudflare dashboard or deployment fails.
   // Response headers come from public/_headers, generated from security/headers-policy.ts.
   "name": "petitmaker",
+  "main": "./edge/cloudflare-worker.js",
   "compatibility_date": "2026-07-30",
   "routes": [
     { "pattern": "petitmaker.cc", "custom_domain": true },
@@ -14,6 +14,8 @@
   ],
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/opencode-go/*"],
     "html_handling": "drop-trailing-slash",
     "not_found_handling": "404-page"
   }

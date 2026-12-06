@@ -9,6 +9,8 @@ import { useAgentSession } from '../session/store';
 export interface SessionPort {
   /** The session's current log; replaced only by an explicit erasure or a restored map. */
   log(): SessionLog;
+  /** Stable opaque provider id for the current persisted conversation. */
+  providerSessionId?(): string;
   /** Calls `listener` after every session change; returns the unsubscribe. */
   watch(listener: () => void): () => void;
   /** Whether the order was filed out of the active job area. */
@@ -24,6 +26,7 @@ export interface SessionPort {
 /** The page's assistant session store as a port. */
 export const agentSessionPort: SessionPort = {
   log: () => useAgentSession.getState().log,
+  providerSessionId: () => useAgentSession.getState().log.providerSessionId,
   watch: (listener) => useAgentSession.subscribe(listener),
   isFiled: (orderSeq) => useAgentSession.getState().filed.has(orderSeq),
   fileAway: (orderSeq) => useAgentSession.getState().fileAway(orderSeq),

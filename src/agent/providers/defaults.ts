@@ -3,7 +3,7 @@ import type { I18nKey } from '../../i18n/keys';
 import type { ModelCapabilities } from '../core/adapter';
 
 export const PROVIDER_IDS = [
-  'claude', 'openai', 'deepseek', 'gemini', 'openrouter', 'zhipu', 'qwen', 'moonshot', 'doubao', 'perplexity',
+  'claude', 'openai', 'opencode-go', 'deepseek', 'gemini', 'openrouter', 'zhipu', 'qwen', 'moonshot', 'doubao', 'perplexity',
   'modelscope', 'custom',
 ] as const;
 
@@ -40,6 +40,12 @@ export const PROVIDER_META: Record<ProviderId, ProviderMeta> = {
     name: 'OpenAI',
     keyUrl: 'https://platform.openai.com/settings/organization/api-keys',
     accent: '#10A37F',
+  },
+  'opencode-go': {
+    id: 'opencode-go',
+    name: 'OpenCode Go',
+    keyUrl: 'https://opencode.ai/docs/console/go',
+    accent: '#6B64F3',
   },
   deepseek: {
     id: 'deepseek',
@@ -128,15 +134,18 @@ export interface Quirks {
   chatModelIds?: RegExp;
   /** Account models offered first, in order of preference, when the account has them. */
   preferredModels?: readonly string[];
-  /** The hosts this provider is reached at, ordered global then China; every request names one, so
-   *  no SDK falls back to a host of its own. Absent only for the custom provider, whose host is the
-   *  user's. */
+  /** Fixed upstream API hosts, ordered global then China. Proxy-backed providers use `proxyPath` in
+   *  the browser and reach this host only from the same-origin edge handler. */
   baseUrls?: string[];
+  /** App-relative same-origin relay path when the provider does not allow browser inference requests. */
+  proxyPath?: string;
+  /** Per-conversation request header required by this inference service. */
+  sessionHeader?: 'x-opencode-session';
   /** Reasoning fields checked in wire-order; the UI depends on observed deltas. */
   reasoningFields?: readonly ('reasoning_content' | 'reasoning')[];
   /** Whether the provider accepts streamed usage metadata. */
   streamUsage?: boolean;
-  /** Whether adapter construction requires an explicit URL. Prevents custom keys falling through to the SDK default. */
+  /** Whether adapter construction requires a resolved URL, preventing a fallback to the SDK default host. */
   needsBaseUrl?: boolean;
   /** Whether the dialect permits image blocks inside tool results. */
   imageInToolResult: boolean;
@@ -178,6 +187,18 @@ export const QUIRKS: Record<ProviderId, Quirks> = {
     vision: { guess: (model) => /^(gpt-|o\d)/.test(lower(model)) && !/audio|realtime/.test(lower(model)) },
     responses: (model, caps) => caps?.reasoning === true || OPENAI_REASONING_MODEL.test(model),
     completionTokenLimit: (model) => OPENAI_REASONING_MODEL.test(model),
+  },
+  'opencode-go': {
+    ...HOSTED_OPENAI,
+    thinkingWire: 'effort',
+    baseUrls: ['https://opencode.ai/inference/go/openai/v1'],
+    proxyPath: '/api/opencode-go/openai/v1',
+    needsBaseUrl: true,
+    sessionHeader: 'x-opencode-session',
+    reasoningFields: ['reasoning_content', 'reasoning'],
+    preferredModels: ['kimi-k3'],
+    // Native model metadata is authoritative for Go's image-input models.
+    vision: { guess: () => false },
   },
   deepseek: {
     ...HOSTED_OPENAI,
@@ -284,11 +305,26 @@ export function endpointKey(id: ProviderId, customBaseUrl: string | undefined): 
   return id === 'custom' && customBaseUrl ? customBaseUrl : undefined;
 }
 
-/** Resolve a custom, regional, or single provider URL; undefined only for a custom provider with no
- *  address filed, which the OpenAI adapter refuses. */
-export function baseUrlFor(id: ProviderId, opts: { customBaseUrl?: string; region?: ProviderRegion }): string | undefined {
+/** Resolve a custom or provider URL; proxy-backed providers use a same-origin app path. */
+export function baseUrlFor(
+  id: ProviderId,
+  opts: { customBaseUrl?: string; region?: ProviderRegion; origin?: string },
+): string | undefined {
   if (id === 'custom') return opts.customBaseUrl;
-  const urls = QUIRKS[id].baseUrls;
+  const quirks = QUIRKS[id];
+  if (quirks.proxyPath) {
+    const origin = opts.origin ?? (typeof location === 'undefined' ? undefined : location.origin);
+    if (!origin) return undefined;
+    try {
+      const app = new URL(origin);
+      if ((app.protocol !== 'https:' && app.protocol !== 'http:') || app.username || app.password) return undefined;
+      const base = new URL(quirks.proxyPath, app.origin);
+      return base.origin === app.origin ? base.toString() : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  const urls = quirks.baseUrls;
   if (!urls) return undefined;
   return urls[opts.region ?? 0] ?? urls[0];
 }
@@ -298,8 +334,8 @@ export function isRegionSplit(id: ProviderId): boolean {
   return (QUIRKS[id].baseUrls?.length ?? 0) > 1;
 }
 
-/** Every built-in host a provider adapter may call. Custom endpoints are supplied by the user and
- *  therefore cannot be enumerated here. */
+/** Every fixed upstream host a built-in adapter or edge relay may call. Custom endpoints are
+ *  supplied by the user and therefore cannot be enumerated here. */
 export function providerBaseUrls(id: ProviderId): readonly string[] {
   return QUIRKS[id].baseUrls ?? [];
 }

@@ -8,6 +8,7 @@ export const zh = {
   'load.aria': '{label}：{region}，{value} / {max}',
   'provider.name_claude': "Anthropic",
   'provider.name_openai': "OpenAI",
+  'provider.name_opencode_go': "OpenCode Go",
   'provider.name_deepseek': "深度求索/DeepSeek",
   'provider.name_gemini': "谷歌",
   'provider.name_openrouter': "OpenRouter",

@@ -3,6 +3,7 @@ import { DEPLOY_TARGETS } from '../../../platform/build/deploy-targets';
 import { assistantModels, ensureModelCatalog, modelCapabilities, MODEL_CATALOG_URL, parseModelCatalog, rememberNativeModels, __resetModelCatalog, suggestedModels } from '../../../agent/providers/model-catalog';
 import { reasoningBody, thinkingChoices } from '../../../agent/providers/reasoning';
 import { PROVIDER_IDS, QUIRKS, type ProviderId } from '../../../agent/providers/defaults';
+import { readsImages } from '../../../agent/providers/vision-verdict';
 import { buildAdapter } from '../../../agent/providers/connect';
 import type { AdapterRequest, ThinkingChoice } from '../../../agent/core/adapter';
 import type { StreamEvent } from '../../../agent/core/types';
@@ -54,6 +55,7 @@ async function bodySent(id: ProviderId, thinking: ThinkingChoice): Promise<Recor
 const EFFORT_WIRE: Record<ProviderId, Record<string, unknown>> = {
   claude: { output_config: { effort: 'high' } },
   openai: { reasoning: { effort: 'high' } },
+  'opencode-go': { reasoning_effort: 'high' },
   deepseek: { reasoning_effort: 'high', thinking: { type: 'enabled' } },
   gemini: { reasoning_effort: 'high', extra_body: { google: { thinking_config: { include_thoughts: true } } } },
   openrouter: { reasoning: { effort: 'high' } },
@@ -116,6 +118,28 @@ describe('live model discovery', () => {
     expect(modelCapabilities('openai', 'my-model', 'https://api.openai.com/v1')?.context).toBe(999);
   });
 
+  it('uses OpenCode Go model types and nested capabilities for assistant choices', () => {
+    const rows = [
+      {
+        id: 'kimi-k3', type: 'chat', name: 'Kimi K3',
+        modalities: { input: ['text', 'image/png'], output: ['text'] },
+        capabilities: { tools: { supported: true }, reasoning: { supported: true, effort: ['low', 'high', 'max'] } },
+        limit: { context: 128000, output: 8192 },
+      },
+      { id: 'gpt-6-luna-decision', type: 'decision', modalities: { input: ['text'], output: ['text'] }, capabilities: { tools: { supported: true } } },
+      { id: 'text-embedding-3-small', type: 'embedding', modalities: { input: ['text'], output: ['vector'] } },
+      { id: 'chat-without-tools', type: 'chat', modalities: { input: ['text'], output: ['text'] }, capabilities: { tools: { supported: false } } },
+    ];
+    rememberNativeModels('opencode-go', rows);
+
+    expect(assistantModels('opencode-go', rows.map((row) => row.id))).toEqual(['kimi-k3']);
+    expect(modelCapabilities('opencode-go', 'kimi-k3')).toMatchObject({
+      chat: true, tools: true, input: ['text', 'image/png'], output: ['text'],
+      reasoning: true, efforts: ['low', 'high', 'max'], context: 128000, maxOutput: 8192,
+    });
+    expect(readsImages('opencode-go', undefined, 'kimi-k3')).toBe(true);
+  });
+
   it('fetches without credentials, coalesces refreshes and lets one success serve the whole session', async () => {
     vi.useFakeTimers();
     const fetcher = await load();
@@ -170,6 +194,7 @@ describe('thinking controls', () => {
     expect(reasoningBody(QUIRKS.claude.thinkingWire, { effort: 'high' })).toEqual({ output_config: { effort: 'high' } });
   });
   it('sends a chosen effort in each platform\'s own request field', async () => {
+    vi.stubGlobal('location', { origin: 'https://site.test' });
     for (const id of PROVIDER_IDS) expect(await bodySent(id, { effort: 'high' }), id).toMatchObject(EFFORT_WIRE[id]);
   });
   it('offers a token budget only where the platform takes one, and sends it in that platform\'s field', async () => {

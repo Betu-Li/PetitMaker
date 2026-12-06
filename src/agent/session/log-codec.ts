@@ -5,6 +5,7 @@
  */
 import { BASE_SUPPORT } from '../../core/game/profile';
 import { deepFreeze, eventsOf, type SessionLog } from '../core/log';
+import { createProviderSessionId, isProviderSessionId } from '../core/session-id';
 import { NOTE_MARK } from '../core/nudges';
 import { REASONING_EXCERPT_CHARS, type Part, type SessionEvent } from '../core/types';
 import { validStoredEvents } from './validate-log';
@@ -12,7 +13,7 @@ import { validStoredEvents } from './validate-log';
 /** The envelope version; the record marks stored beside the log carry it too. */
 export const LOG_VERSION = 3;
 
-interface StoredEnvelope { v: number; events: SessionEvent[]; nextSeq?: number }
+interface StoredEnvelope { v: number; events: SessionEvent[]; nextSeq?: number; providerSessionId?: string }
 
 /** Stores a reasoning excerpt with its original length and marks the persisted part complete. */
 function digestReasoning(p: Part): Part {
@@ -63,7 +64,10 @@ function stripForStorage(e: SessionEvent): SessionEvent {
 }
 
 export function serializeLog(log: SessionLog): string {
-  const envelope: StoredEnvelope = { v: LOG_VERSION, events: eventsOf(log).map(stripForStorage), nextSeq: log.nextSeq };
+  const envelope: StoredEnvelope = {
+    v: LOG_VERSION, providerSessionId: log.providerSessionId,
+    events: eventsOf(log).map(stripForStorage), nextSeq: log.nextSeq,
+  };
   return JSON.stringify(envelope);
 }
 
@@ -73,10 +77,13 @@ export function deserializeLog(raw: string | null, now: () => number = Date.now)
   let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { return null; }
   if (!parsed || typeof parsed !== 'object') return null;
-  const { v, events, nextSeq } = parsed as Partial<StoredEnvelope>;
+  const { v, events, nextSeq, providerSessionId } = parsed as Partial<StoredEnvelope>;
   if (v !== LOG_VERSION || !validStoredEvents(events)) return null;
   const frozen = events.map((e) => deepFreeze(upgradeStored(e))) as SessionEvent[];
   const maxSeq = frozen.reduce((m, e) => Math.max(m, e.seq), 0);
   if (nextSeq !== undefined && (!Number.isSafeInteger(nextSeq) || nextSeq <= maxSeq)) return null;
-  return { events: frozen, now, nextSeq: nextSeq ?? maxSeq + 1, listeners: new Set() };
+  return {
+    providerSessionId: isProviderSessionId(providerSessionId) ? providerSessionId : createProviderSessionId(),
+    events: frozen, now, nextSeq: nextSeq ?? maxSeq + 1, listeners: new Set(),
+  };
 }

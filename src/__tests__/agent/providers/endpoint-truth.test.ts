@@ -59,19 +59,25 @@ describe('the custom endpoint has no default host', () => {
 
   /** `custom` is the only provider whose host is the user's; every other one either declares its
    *  own or lets its SDK carry one, so the requirement is declared exactly once. */
-  it('requires an address for custom and for nothing else', () => {
+  it('requires an address for custom and proxy-backed providers', () => {
     const declared = PROVIDER_IDS.filter((id) => QUIRKS[id].needsBaseUrl === true);
-    expect(declared).toEqual(['custom']);
+    expect(declared).toEqual(['opencode-go', 'custom']);
   });
 
   it('builds every other OpenAI-dialect provider off its own resolved host', () => {
     const dialect = PROVIDER_IDS.filter((id) => QUIRKS[id].dialect === 'openai' && id !== 'custom');
     for (const id of dialect) {
-      const baseUrl = baseUrlFor(id as ProviderId, {});
+      const baseUrl = baseUrlFor(id as ProviderId, { origin: 'https://site.test' });
       expect(() => createOpenAIAdapter({
         apiKey: 'sk-test', ...(baseUrl ? { baseUrl } : {}), providerId: id as ProviderId, quirks: QUIRKS[id],
       })).not.toThrow();
     }
+  });
+
+  it('routes OpenCode Go through the app origin while keeping its upstream fixed', () => {
+    expect(baseUrlFor('opencode-go', { origin: 'https://site.test' })).toBe('https://site.test/api/opencode-go/openai/v1');
+    expect(QUIRKS['opencode-go'].baseUrls).toEqual(['https://opencode.ai/inference/go/openai/v1']);
+    expect(QUIRKS['opencode-go'].proxyPath).toBe('/api/opencode-go/openai/v1');
   });
 
   it('classifies the refusal as an unretryable config fault', () => {

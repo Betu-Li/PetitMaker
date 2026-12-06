@@ -4,7 +4,7 @@
 
 {app}, maintained by {operator}, is a browser-based map-planning tool. Maps are edited and saved in the current browser; you export and keep files for long-term storage.
 
-Visiting the site still generates ordinary network requests. Online AI features send relevant instructions, map information or images to the service you choose. Export content checks and local illustration processing run on your device without uploading text or maps for that purpose. Importing a planet from a game video reads the recording on your device; the video is not uploaded. The same on-device check screens Agent task text and custom illustration style text before a request is sent, and a refused request is not sent.
+Visiting the site still generates ordinary network requests. Online AI features send relevant instructions, map information or images to the service you choose. Except for OpenCode Go requests, which pass through a project-operated same-origin edge relay, requests go directly from the browser to the selected service. The relay handles your Go key and request body in transit, but its handler does not store them or intentionally write them to logs. Export content checks and local illustration processing run on your device without uploading text or maps for that purpose. Importing a planet from a game video reads the recording on your device; the video is not uploaded. The same on-device check screens Agent task text and custom illustration style text before a request is sent, and a refused request is not sent.
 
 This policy explains how each category of information is used, where it is stored and how it can be deleted. Service-use rules and content responsibilities are in the [Terms of Use](/terms). Privacy questions can be sent to {email}.
 
@@ -16,7 +16,7 @@ Third-party AI services, GitHub, Bilibili, sponsorship platforms and other exter
 
 ## 2. How Information Is Used
 
-Browser storage supports editing and recovery. Hosting services deliver the application and its resources. We also handle inquiries and reports you choose to send. Optional online AI requests are initiated by you and sent directly from the browser to the relevant service.
+Browser storage supports editing and recovery. Hosting services deliver the application and its resources. We also handle inquiries and reports you choose to send. You initiate optional online AI requests; except for OpenCode Go requests that pass through the project-operated same-origin edge relay, the browser connects directly to the relevant service.
 
 The tool's purposes for processing personal information are limited to providing the features you select, delivering site resources, maintaining service security and handling inquiries or reports. Maps and input are processed locally or sent through your actions to the recipients described here. Using feedback material for model training requires a separate explanation of that purpose and the applicable authorization.
 
@@ -33,7 +33,7 @@ Where applicable law requires a processing basis, we rely on what is necessary t
 | Export settings | Remembers the preset, size, display options and footer template, including custom text in that template. Image titles and descriptions are not stored as export preferences; JSON notes may be saved with the map |
 | Own-image recognition | Stores content digests of recent successful image exports to recognize your own work when you import it again in this browser. These records stay in local storage and are not added to shared files; no browser fingerprint or personal identifier is collected for this purpose |
 | Agent connection settings | Remembers the provider, model, endpoint, reasoning effort and supervision mode; keys are handled under Section 7 |
-| Agent conversation | Saves task instructions, replies, tool results, plans, answers and necessary record state to restore the conversation when the panel is reopened |
+| Agent conversation | Saves task instructions, replies, tool results, plans, answers, an opaque session identifier used for OpenCode Go requests and necessary record state to restore the conversation when the panel is reopened; the identifier changes when all conversation records are cleared |
 | Illustration settings | Remembers the image service, model, endpoint, style direction and custom style instructions; keys are handled under Section 7 |
 
 The Agent saves a structured record for restoring the interface, rather than complete raw provider responses or images from tool results. Only short excerpts of reasoning are retained. Clearing a task record removes its conversation content and affected summaries; later requests use the cleaned conversation. This does not undo map edits or delete content a provider has already received.
@@ -86,7 +86,7 @@ Storage for the mainland China and international sites is separate. Clearing one
 
 ### 6.1 Connection and Key Validation
 
-Entering a key, validating a connection or managing models can send authentication and model-list requests to providers. Key-format recognition runs on your device. If the format does not identify one provider, you choose the provider before the key is sent. Providers with separate regional endpoints require a region choice; connection checks use only that selected endpoint. You explicitly configure a custom endpoint. Connection requests use the key but do not contain your map or creative instructions.
+Entering a key, validating a connection or managing models can send authentication and model-list requests to providers; OpenCode Go model-list requests pass through the project-operated same-origin edge relay. Key-format recognition runs on your device. If the format does not identify one provider, you choose the provider before the key is sent. Providers with separate regional endpoints require a region choice; connection checks use only that selected endpoint. You explicitly configure a custom endpoint. Connection requests use the key but do not contain your map or creative instructions.
 
 Providers may log authentication and connection requests. Before connecting, review the endpoint, account eligibility and service terms. For custom services, check who operates the endpoint and what it receives.
 
@@ -95,6 +95,8 @@ Providers may log authentication and connection requests. Before connecting, rev
 Before a task starts, its text passes the on-device content check described in Section 11; a refused task is answered locally and not sent. After you submit or resume a task, the selected provider may receive task instructions, conversation context, map text, tool results and rendered maps needed by models that support image input. Continuing tasks can send multiple requests; additional instructions you provide can enter later requests.
 
 Annotations and other information included in map data, summaries or images are sent with them. Closing the panel, stopping a task or clearing local history cannot recall data already sent.
+
+When you choose OpenCode Go, the browser sends each request and its opaque stable session identifier to the project-operated same-origin edge relay, which forwards it to the Go API. The handler handles the request body and Go key in transit and only forwards to fixed OpenCode HTTPS routes; it does not intentionally log or store them. The hosting platform may still process ordinary request metadata.
 
 The Agent currently offers {agentProviderCount} connection options. The available services are listed below:
 
@@ -120,13 +122,13 @@ How a provider retains request content, reviews it or uses it for product improv
 
 Where the assistant offers sign-in, a window opens on the provider's own page. After you consent there, the provider returns a one-time code to this site, and the application exchanges it for a key or token of your own account with that provider; usage is charged to that account. The provider learns that the sign-in came from this site.
 
-With OpenRouter the exchange goes directly from your browser to OpenRouter. ModelScope requires a secret that a web page cannot hold, so on the mainland China site the code, and later a renewal token, pass through an edge function the project operates. The function adds the secret, forwards the request to ModelScope and returns the token to your browser. It does not store or record the code or the token, and requests to models still go directly from your browser to the provider.
+With OpenRouter the exchange goes directly from your browser to OpenRouter. ModelScope requires a secret that a web page cannot hold, so on the mainland China site the code, and later a renewal token, pass through an edge function the project operates. The function adds the secret, forwards the request to ModelScope and returns the token to your browser. It does not store or record the code or the token, and ModelScope model requests still go directly from your browser to the provider; OpenCode Go routing is described in Section 6.2.
 
 ## 7. API-Key Storage and Protection
 
 An Agent key is stored locally after a successful connection. When the browser key vault is available, the application uses local encryption. If the vault is unavailable, the Agent may store a lightly obfuscated key, which is not encryption.
 
-The illustration studio saves encrypted keys only when the vault is available; otherwise it keeps them in the current session's memory. Keys are used to authenticate connection checks and service requests. They are excluded from map and image exports and do not pass through a project-operated server, apart from the ModelScope sign-in exchange described in Section 6.6.
+The illustration studio saves encrypted keys only when the vault is available; otherwise it keeps them in the current session's memory. Keys are used to authenticate connection checks and service requests and are excluded from map and image exports. OpenCode Go keys pass through the project-operated same-origin edge relay with each Agent request; the ModelScope sign-in exchange described in Section 6.6 also passes through an edge function.
 
 You can remove keys in connection settings or clear application storage with Clear and restart. If a key may have leaked, also revoke it with the issuing provider; deleting a local copy does not invalidate it.
 
@@ -146,6 +148,7 @@ Application traffic statistics are limited to aggregate figures provided by host
 - Delivery: {edgeDelivery}
 - Correspondence: we use a Microsoft Outlook mailbox to handle inquiries and reports.
 - Online AI: the provider, aggregator or custom endpoint you connect receives requests; that service determines its processing regions.
+- OpenCode Go: requests first pass through the project's edge relay and then OpenCode's inference service; each platform processes them in its own service region.
 - Model directories and external pages: Models.dev, GitHub, Bilibili and sponsorship platforms process requests according to their services.
 
 Using the mainland China site does not mean that every external request is processed within mainland China. Selecting an overseas service, opening an external site or sending email may involve cross-border transmission. We will meet notice, consent and other duties that applicable law places on us; browser-direct connections do not themselves remove those duties.
@@ -185,7 +188,7 @@ If a guardian believes a minor's personal information was improperly provided to
 
 ## 14. Security Measures and Incident Handling
 
-We use measures appropriate to this tool, including encrypted site transport, restrictions on script sources, encrypted key storage where supported and reduction of key exposure in error messages. Remote custom endpoints use HTTPS; a loopback endpoint you explicitly configure may use HTTP.
+We use measures appropriate to this tool, including encrypted site transport, restrictions on script sources, encrypted key storage where supported and reduction of key exposure in error messages. Remote custom endpoints use HTTPS; a loopback endpoint you explicitly configure may use HTTP. The OpenCode Go same-origin relay accepts only fixed model and chat paths, checks the request origin and HTTPS upstream, bounds request bodies and rejects redirects; its handler does not intentionally store or log keys or bodies.
 
 These measures have limits. If an incident affects information we process, we will take necessary measures and meet applicable notification and reporting duties. Vulnerabilities can be reported privately under the [Security Policy](/security).
 

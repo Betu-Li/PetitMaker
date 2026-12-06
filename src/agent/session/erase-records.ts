@@ -54,7 +54,7 @@ export function eraseRecords(log: SessionLog, cleared: ReadonlySet<number>): Ses
     return deepFreeze(neutral);
   });
   if (!changed) return log;
-  const next = createLog(log.now);
+  const next = createLog(log.now, retained.some((event) => event.kind === 'order') ? log.providerSessionId : undefined);
   next.events.push(...retained);
   next.nextSeq = log.nextSeq;
   if (isJobActive(next)) {

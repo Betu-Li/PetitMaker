@@ -128,7 +128,9 @@ export function createRunnerHost(build: (cfg: RunnerConfig) => PanelRunner = cre
     once('adapter', armed.providerId, () => preloadAdapter(armed.providerId));
     // A provider probe may revoke optimistic vision support inferred from the model id. The probe
     // key carries provider, address and model without holding the credential.
-    once('vision', visionKey(armed.providerId, armed.customBaseUrl, model), () => ensureVisionVerdict({ ...armed, model }));
+    once('vision', visionKey(armed.providerId, armed.customBaseUrl, model), () => ensureVisionVerdict({
+      ...armed, model, sessionId: agentSessionPort.providerSessionId?.(),
+    }));
   }
 
   return {

@@ -158,6 +158,26 @@ function signInDevEndpoint(local: Record<string, string>): Plugin {
   };
 }
 
+/** Points the dev server's same-origin Go route at OpenCode's fixed host, as production's edge
+ *  handler does, so the app's own path reaches the real service without a second implementation. */
+function openCodeGoDevProxy(): Plugin {
+  return {
+    name: 'petit-opencode-go-dev',
+    apply: 'serve',
+    config: () => ({
+      server: {
+        proxy: {
+          '/api/opencode-go': {
+            target: 'https://opencode.ai',
+            changeOrigin: true,
+            rewrite: (path: string) => path.replace(/^\/api\/opencode-go/, '/inference/go'),
+          },
+        },
+      },
+    }),
+  };
+}
+
 /** Hands nsfwjs the image check's own TensorFlow.js (`pipelines/moderation/map/tf.ts`) for the full
  *  package, and a stub for the Buffer polyfill it needs only for inline weights. */
 function imageCheckTf(): Plugin {
@@ -249,7 +269,10 @@ export default defineConfig(({ mode, command }) => {
       ...(lite ? [liteCompatibilityPlugin(), liteLocalePlugin(LITE_HOST)] : []),
       react(),
       catalogInlinePlugin(),
-      ...(!lite ? [signInDevEndpoint(loadEnv(mode, process.cwd(), ['MODELSCOPE_', 'SIGN_IN_']))] : []),
+      ...(!lite ? [
+        signInDevEndpoint(loadEnv(mode, process.cwd(), ['MODELSCOPE_', 'SIGN_IN_'])),
+        openCodeGoDevProxy(),
+      ] : []),
       ...(!lite ? [artworkBuildPlugin(), bundleReportPlugin(), webEditionBoundary()] : []),
       ...(webBuild ? [packedCatalogIcons()] : []),
       ...(!lite ? [ocrCoreFiles()] : []),

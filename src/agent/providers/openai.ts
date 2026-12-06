@@ -18,6 +18,7 @@ import { ChatReasoning, savedChat } from './chat-reasoning';
 import { reasoningBody } from './reasoning';
 import { streamFailureEvent } from './http-failure';
 import type { Adapter, AdapterRequest } from '../core/adapter';
+import { createProviderSessionId } from '../core/session-id';
 
 /**
  * The SDK's telemetry headers, cleared (`null` removes a header in the SDK's header model).
@@ -274,8 +275,17 @@ class ProseHold {
   }
 }
 
-export function createOpenAIAdapter(opts: { apiKey: string; baseUrl?: string; providerId: ProviderId; quirks: Quirks }): Adapter {
+export function createOpenAIAdapter(opts: {
+  apiKey: string; baseUrl?: string; providerId: ProviderId; quirks: Quirks; sessionId?: string;
+}): Adapter {
   const { providerId } = opts;
+  const sessionId = opts.quirks.sessionHeader ? opts.sessionId ?? createProviderSessionId() : undefined;
+  const requestOptions = (signal: AbortSignal) => ({
+    signal,
+    ...(opts.quirks.sessionHeader && sessionId
+      ? { headers: { [opts.quirks.sessionHeader]: sessionId } }
+      : {}),
+  });
   // Custom credentials must never reach the SDK's default cloud endpoint.
   if ((providerId === 'custom' || opts.quirks.needsBaseUrl === true) && (opts.baseUrl ?? '') === '') throw new Error(NO_ENDPOINT_ADDRESS);
   const anonymous = providerId === 'custom' && opts.apiKey === '';
@@ -318,13 +328,13 @@ export function createOpenAIAdapter(opts: { apiKey: string; baseUrl?: string; pr
     try {
       return await client.chat.completions.create(
         askUsage ? { ...params, stream_options: { include_usage: true } } : params,
-        { signal },
+        requestOptions(signal),
       );
     } catch (err) {
       // Usage is a statistic and the refusal would otherwise cost the whole turn.
       if (!askUsage || signal.aborted || !refusesStreamOptions(err)) throw err;
       usageParamRefused = true;
-      return client.chat.completions.create(params, { signal });
+      return client.chat.completions.create(params, requestOptions(signal));
     }
   }
 
@@ -361,7 +371,7 @@ export function createOpenAIAdapter(opts: { apiKey: string; baseUrl?: string; pr
   async function* unstreamed(
     params: OpenAI.ChatCompletionCreateParamsNonStreaming, toolNames: ReadonlySet<string>, signal: AbortSignal,
   ): AsyncGenerator<StreamEvent> {
-    const res = await client.chat.completions.create(params, { signal });
+    const res = await client.chat.completions.create(params, requestOptions(signal));
     const choice = res.choices[0];
     if (!choice) {
       yield { t: 'error', error: classify({ message: PROVIDER_SILENCE }) };

@@ -1,14 +1,9 @@
 // @ts-check
+import { handleOpenCodeGo, isOpenCodeGoPath } from './opencode-go.js';
 /**
- * The one piece of server code the mainland site runs: it trades a ModelScope authorization code
- * for the signing-in user's own access token. The refresh token ModelScope issues with it is dropped
- * here, so no page ever holds the longer-lived credential, and a user signs in again when the
- * access token expires.
- *
- * ModelScope's token endpoint demands the application's client secret, which a static page cannot
- * hold, so the page sends the code here and this function adds the secret. It reaches one fixed
- * upstream address, stores and logs nothing, and carries no model traffic: the browser calls the
- * models itself with the token it gets back.
+ * Mainland site edge entrypoint. The ModelScope route trades a user's authorization code for their
+ * access token; the separate OpenCode Go route relays only fixed inference and model-list paths.
+ * Neither handler stores or logs request credentials or bodies.
  *
  * Runs as an Alibaba Cloud ESA edge function: a plain ES module whose `fetch` receives the request,
  * a context and, third, the environment's variables with the `Assets` binding of the static site.
@@ -116,15 +111,17 @@ export async function handleSignIn(request, env, fetchFn) {
 }
 
 export default {
-  /**
-   * ESA runs this for every request no static file answers, so a path that is not the exchange goes
-   * back to the static site, which serves its own not-found answer.
-   * @param {Request} request
-   * @param {unknown} _context
-   * @param {SignInEnv & { Assets?: { fetch(request: Request): Promise<Response> } }} env
-   */
-  fetch(request, _context, env) {
-    if (new URL(request.url).pathname !== SIGN_IN_PATH && env && env.Assets) return env.Assets.fetch(request);
-    return handleSignIn(request, env ?? {}, fetch);
-  },
+    /**
+     * ESA routes the site through this entrypoint: the two API paths go to their handlers and every
+     * other path falls through to the static site assets.
+     * @param {Request} request
+     * @param {unknown} _context
+     * @param {SignInEnv & { Assets?: { fetch(request: Request): Promise<Response> } }} env
+     */
+    fetch(request, _context, env) {
+      const pathname = new URL(request.url).pathname;
+      if (isOpenCodeGoPath(pathname)) return handleOpenCodeGo(request, env ?? {}, fetch);
+      if (pathname !== SIGN_IN_PATH && env && env.Assets) return env.Assets.fetch(request);
+      return handleSignIn(request, env ?? {}, fetch);
+    },
 };

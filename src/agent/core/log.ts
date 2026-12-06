@@ -1,7 +1,10 @@
 import type { SessionEvent, SessionEventInput } from './types';
+import { createProviderSessionId } from './session-id';
 
 /** The append-only session log. Everything model-visible is an event here, read through `eventsOf`. */
 export interface SessionLog {
+  /** Stable provider-session id, persisted with this log and rotated with a new session. */
+  readonly providerSessionId: string;
   readonly events: SessionEvent[];
   /** Injected clock: Date.now in the app, a constant in tests. */
   readonly now: () => number;
@@ -10,8 +13,8 @@ export interface SessionLog {
   readonly listeners: Set<() => void>;
 }
 
-export function createLog(now: () => number = Date.now): SessionLog {
-  return { events: [], now, nextSeq: 1, listeners: new Set() };
+export function createLog(now: () => number = Date.now, providerSessionId = createProviderSessionId()): SessionLog {
+  return { providerSessionId, events: [], now, nextSeq: 1, listeners: new Set() };
 }
 
 /** `Object.freeze` is shallow, so a naive freeze of the event still leaves `assistant.parts`,

@@ -52,17 +52,27 @@ function parseCapabilities(value: unknown): ModelCapabilities {
   const m = record(value);
   const modalities = record(m.modalities ?? m.architecture);
   const limit = record(m.limit);
+  const capabilities = record(m.capabilities);
+  const toolCapabilities = record(capabilities.tools);
+  const reasoningCapabilities = record(capabilities.reasoning);
   const options = Array.isArray(m.reasoning_options) ? m.reasoning_options.map(record) : [];
   const effort = options.find((o) => o.type === 'effort');
   const budget = options.find((o) => o.type === 'budget_tokens');
   const parameters = strings(m.supported_parameters);
+  const nestedEfforts = strings(reasoningCapabilities.effort);
+  const modelType = typeof m.type === 'string' ? m.type.toLowerCase() : undefined;
   return {
     ...(typeof m.name === 'string' && m.name.length < 200 ? { name: m.name } : {}),
-    ...(typeof m.tool_call === 'boolean' ? { tools: m.tool_call } : parameters ? { tools: parameters.includes('tools') } : {}),
+    ...(modelType ? { chat: modelType === 'chat' } : {}),
+    ...(typeof m.tool_call === 'boolean' ? { tools: m.tool_call }
+      : typeof toolCapabilities.supported === 'boolean' ? { tools: toolCapabilities.supported }
+        : parameters ? { tools: parameters.includes('tools') } : {}),
     ...(strings(modalities.input ?? modalities.input_modalities) ? { input: strings(modalities.input ?? modalities.input_modalities) } : {}),
     ...(strings(modalities.output ?? modalities.output_modalities) ? { output: strings(modalities.output ?? modalities.output_modalities) } : {}),
-    ...(typeof m.reasoning === 'boolean' ? { reasoning: m.reasoning } : {}),
-    ...(effort ? { efforts: strings(effort.values)?.filter((v) => /^[a-z]+$/.test(v)) } : {}),
+    ...(typeof m.reasoning === 'boolean' ? { reasoning: m.reasoning }
+      : typeof reasoningCapabilities.supported === 'boolean' ? { reasoning: reasoningCapabilities.supported } : {}),
+    ...(effort ? { efforts: strings(effort.values)?.filter((v) => /^[a-z]+$/.test(v)) }
+      : nestedEfforts ? { efforts: nestedEfforts.filter((v) => /^[a-z]+$/.test(v)) } : {}),
     ...(budget ? { budget: { min: positive(budget.min) ?? 1024, max: positive(budget.max) } } : {}),
     ...(positive(limit.context ?? m.context_length) ? { context: positive(limit.context ?? m.context_length) } : {}),
     ...(positive(limit.output) ? { maxOutput: positive(limit.output) } : {}),
@@ -148,7 +158,7 @@ export function assistantModels(provider: ProviderId, ids: readonly string[], en
   const quirks = QUIRKS[catalogProvider(provider, endpoint)];
   const usable = [...new Set(ids)].filter((id) => {
     const c = modelCapabilities(provider, id, endpoint);
-    if (c?.tools === false || c?.output && !c.output.includes('text') || c?.input && !c.input.includes('text')) return false;
+    if (c?.chat === false || c?.tools === false || c?.output && !c.output.includes('text') || c?.input && !c.input.includes('text')) return false;
     if (c?.tools === true && c.output?.includes('text')) return true;
     if (unrelated(id)) return false;
     return quirks.chatModelIds?.test(id) ?? true;

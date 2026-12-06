@@ -8,6 +8,7 @@ export const th = {
   'load.aria': '{label}: {region} {value} / {max}',
   'provider.name_claude': "Anthropic",
   'provider.name_openai': "OpenAI",
+  'provider.name_opencode_go': "OpenCode Go",
   'provider.name_deepseek': "DeepSeek",
   'provider.name_gemini': "Google",
   'provider.name_openrouter': "OpenRouter",

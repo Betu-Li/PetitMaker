@@ -63,5 +63,7 @@ export function readsImages(provider: ProviderId, customBaseUrl: string | undefi
   const known = knownVision(visionKey(provider, customBaseUrl, model));
   if (known !== undefined) return known;
   const capability = modelCapabilities(provider, model, customBaseUrl);
-  return capability?.input ? capability.input.includes('image') : QUIRKS[provider].vision.guess(model);
+  return capability?.input
+    ? capability.input.some((modality) => modality === 'image' || modality.startsWith('image/'))
+    : QUIRKS[provider].vision.guess(model);
 }

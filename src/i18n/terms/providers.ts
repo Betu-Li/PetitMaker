@@ -9,6 +9,7 @@ import type { I18nKey, Translate } from '../keys';
 const PROVIDER_NAME_KEYS = {
   claude: 'provider.name_claude',
   openai: 'provider.name_openai',
+  'opencode-go': 'provider.name_opencode_go',
   deepseek: 'provider.name_deepseek',
   gemini: 'provider.name_gemini',
   openrouter: 'provider.name_openrouter',

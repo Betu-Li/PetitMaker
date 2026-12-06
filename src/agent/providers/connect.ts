@@ -15,6 +15,8 @@ export interface AdapterConfig {
   apiKey: string;
   customBaseUrl?: string;
   region?: ProviderRegion;
+  /** Stable for the persisted assistant conversation; used by OpenCode Go only. */
+  sessionId?: string;
 }
 
 /**
@@ -48,7 +50,7 @@ export function buildAdapter(cfg: AdapterConfig): Adapter {
   const baseUrl = baseUrlFor(providerId, { customBaseUrl: cfg.customBaseUrl, region: cfg.region });
   const construct = async (): Promise<Adapter> => {
     if (quirks.dialect === 'anthropic') return (await loadAnthropic()).createAnthropicAdapter({ apiKey, baseUrl });
-    return (await loadOpenAI()).createOpenAIAdapter({ apiKey, providerId, baseUrl, quirks });
+    return (await loadOpenAI()).createOpenAIAdapter({ apiKey, providerId, baseUrl, quirks, sessionId: cfg.sessionId });
   };
   // One inner adapter per built adapter, so its per-instance memory (synthesized call ids, a refused
   // usage parameter) lasts the built adapter's life. A failure is not kept: the next request tries again.

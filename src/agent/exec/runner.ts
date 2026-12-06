@@ -142,7 +142,7 @@ export function createRunner(cfg: RunnerConfig): {
     });
     // A job owns the map it launched on too: another map taking its place stops it, as Stop does.
     const unwatchMap = toolDeps.onMapLeft?.(() => controller.abort(MAP_LEFT)) ?? (() => {});
-    const adapter = buildAdapter(cfg);
+    const adapter = buildAdapter({ ...cfg, sessionId: session.providerSessionId?.() });
     const capabilities = modelCapabilities(cfg.providerId, cfg.model, cfg.customBaseUrl);
     const thinking = thinkingChoices(capabilities, cfg.providerId).find((choice) => thinkingChoiceKey(choice) === cfg.effort);
     const replyEffort = lightestEffort(capabilities);

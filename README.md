@@ -134,13 +134,15 @@ The generator provides four modes: **Planet**, **Maze**, **Letter**, and **Pictu
 
 ## Use the agent to edit a map
 
-The agent requires your own API key. Where supported, the browser key vault encrypts it on the device; otherwise, the app stores an obfuscated copy in the current browser. The key authenticates provider requests; automatic identification may also validate it with candidate providers whose key formats match. The agent's tools can read and modify the current map, but cannot access browser storage, other page content, or the general network. Provider requests use the selected integration.
+The agent requires your own API key. Where supported, the browser key vault encrypts it on the device; otherwise, the app stores an obfuscated copy in the current browser. The key authenticates provider requests; automatic identification may also validate it with candidate providers whose key formats match. The agent's tools can read and modify the current map, but cannot access browser storage, other page content, or the general network. Provider requests use the selected integration. OpenCode Go requests pass through a project-operated same-origin edge relay, which forwards your key and request body in transit without storing or logging them.
 
 <div align="center">
 <img src="./docs/media/providers.png" alt="A band of provider tiles, each carrying the platform's brand mark and name, followed by a Custom tile for OpenAI-compatible endpoints" width="900">
 
 <sub>Choose a supported provider, or use the Custom option for an OpenAI-compatible service, including a model running on your own machine.</sub>
 </div>
+
+OpenCode Go uses your Go API key and lists assistant-compatible Chat models from its live model catalog.
 
 The agent can follow natural-language instructions to create or modify areas such as villages, hill parks, bridges, waterfalls, dry gardens, and terraces.
 

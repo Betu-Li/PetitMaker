@@ -419,7 +419,9 @@ describe('privacy — required substance tokens', () => {
       "A minor may connect an AI service only if",
       "We will provide separate notice or obtain consent where required",
       "Depending on applicable law",
-      "This does not clear downloaded files"
+      "This does not clear downloaded files",
+      "OpenCode Go",
+      "same-origin edge relay"
   ];
 
   const PRIVACY_TOKENS_ZH = [
@@ -432,7 +434,9 @@ describe('privacy — required substance tokens', () => {
       "未成年人连接 AI 服务时",
       "需要单独告知或取得同意",
       "适用法律",
-      "此操作不清除已下载文件"
+      "此操作不清除已下载文件",
+      "OpenCode Go",
+      "同源边缘转发函数"
   ];
 
   it('carries every en substance token', () => {

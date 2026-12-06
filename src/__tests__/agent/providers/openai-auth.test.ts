@@ -60,4 +60,22 @@ describe('OpenAI-compatible authentication on the wire', () => {
     expect(() => createOpenAIAdapter({ apiKey: '', providerId: 'openai', quirks: QUIRKS.openai })).toThrow();
     expect(sent).toEqual([]);
   });
+
+  it('sends Go model calls through the app relay with a stable session header', async () => {
+    const sent = intercept();
+    const sessionId = 'ses_0123456789abcdef0123456789abcdef';
+    const relay = 'https://site.test/api/opencode-go/openai/v1';
+    const adapter = createOpenAIAdapter({
+      apiKey: 'go-key', baseUrl: relay, providerId: 'opencode-go', quirks: QUIRKS['opencode-go'], sessionId,
+    });
+    expect(await adapter.listModels(new AbortController().signal)).toEqual(['local-model']);
+    const events: StreamEvent[] = [];
+    for await (const event of adapter.stream(request, new AbortController().signal)) events.push(event);
+
+    expect(events).toContainEqual({ t: 'text', delta: 'Hello' });
+    expect(sent.map((r) => r.url)).toEqual([`${relay}/models`, `${relay}/chat/completions`]);
+    expect(sent.map((r) => r.headers.get('Authorization'))).toEqual(['Bearer go-key', 'Bearer go-key']);
+    expect(sent[0]?.headers.get('x-opencode-session')).toBeNull();
+    expect(sent[1]?.headers.get('x-opencode-session')).toBe(sessionId);
+  });
 });
